@@ -1,0 +1,144 @@
+---
+title: "Relevant Statistics"
+author: "Vikraanth Sinha"
+date: "2026-11-23"
+output: html_document
+---
+
+```{r}
+# CSV files for each of the 3 stats
+possession <- read.csv("possession.csv", header = TRUE, check.names = FALSE)
+shooting   <- read.csv("shooting.csv", header = TRUE, check.names = FALSE)
+tackles    <- read.csv("tackles.csv", header = TRUE, check.names = FALSE)
+
+# Merge all three tables by Squad
+epl_stats <- merge(possession, shooting, by = "Squad")
+epl_stats <- merge(epl_stats, tackles, by = "Squad")
+
+# Convert Tackles Won to Tackles Won per 90 and rename the column
+epl_stats$TklW <- round(epl_stats$TklW / 38.0, 2)
+colnames(epl_stats)[colnames(epl_stats) == "TklW"] <- "TklW/90"
+
+# Write epl_stats to csv (might need later)
+write.csv(epl_stats, "epl_stats.csv", row.names=FALSE)
+```
+
+
+```{r}
+stats_cols <- c("Poss", "Sh/90", "TklW/90")
+
+# Overall summary (mean, SD, min, median, max)
+summary_table <- data.frame(
+  Statistic = stats_cols,
+  Mean      = sapply(epl_stats[, stats_cols], mean),
+  SD        = sapply(epl_stats[, stats_cols], sd),
+  Median    = sapply(epl_stats[, stats_cols], median),
+  Min       = sapply(epl_stats[, stats_cols], min),
+  Max       = sapply(epl_stats[, stats_cols], max),
+  row.names = NULL
+)
+
+print(round(summary_table[, -1], 2))
+cbind(Statistic = summary_table$Statistic, round(summary_table[, -1], 2))
+```
+
+
+```{r}
+summary(epl_stats$Poss)
+summary(epl_stats$`Sh/90`)
+summary(epl_stats$`TklW/90`)
+```
+
+
+
+```{r}
+# Histograms of relevant stats (with normal curve for reference)
+
+hist(epl_stats$Poss, prob=TRUE, col = "lightgray", main="Histogram of Possession", xlab="Avg Poss")
+x_grid <- seq(min(epl_stats$Poss), max(epl_stats$Poss), length = 100)
+y_norm <- dnorm(x_grid, mean = mean(epl_stats$Poss), sd = sd(epl_stats$Poss))
+lines(x_grid, y_norm, col = "blue", lwd = 2)
+
+
+hist(epl_stats$`Sh/90`, prob=TRUE, col = "lightgray", main="Histogram of Shots Per 90", xlab="Sh/90")
+x_grid <- seq(min(epl_stats$`Sh/90`), max(epl_stats$`Sh/90`), length = 100)
+y_norm <- dnorm(x_grid, mean = mean(epl_stats$`Sh/90`), sd = sd(epl_stats$`Sh/90`))
+lines(x_grid, y_norm, col = "seagreen", lwd = 2)
+
+hist(epl_stats$`TklW/90`, prob=TRUE, col = "lightgray", main="Histogram of Tackles Won Per 90", xlab="TklW/90")
+x_grid <- seq(min(epl_stats$`TklW/90`), max(epl_stats$`TklW/90`), length = 100)
+y_norm <- dnorm(x_grid, mean = mean(epl_stats$`TklW/90`), sd = sd(epl_stats$`TklW/90`))
+lines(x_grid, y_norm, col = "red", lwd = 2)
+```
+
+
+```{r}
+boxplot(epl_stats$Poss, main="Possession")
+boxplot(epl_stats$`Sh/90`, main="Shots Per 90")
+boxplot(epl_stats$`TklW/90`, main="Tackles Won Per 90")
+```
+
+
+```{r}
+epl_standings <- read.csv("epl_2324_standings.csv", header = TRUE, check.names = FALSE)
+
+# Add pre-deduction points earned on the pitch (Everton: +8 net after appeal; Nottingham: +4)
+epl_standings$Pts_Earned <- epl_standings$Pts
+epl_standings$Pts_Earned[epl_standings$Squad == "Everton"] <- epl_standings$Pts_Earned[epl_standings$Squad == "Everton"] + 8
+epl_standings$Pts_Earned[epl_standings$Squad == "Nottingham"] <- epl_standings$Pts_Earned[epl_standings$Squad == "Nottingham"] + 4
+epl_standings$`Pts_Earned/MP` <- epl_standings$Pts_Earned / epl_standings$MP
+
+epl_merged <- merge(epl_stats, epl_standings, by = "Squad")
+```
+
+
+
+```{r}
+possession_vs_points <- lm(`Pts_Earned/MP` ~ Poss, data = epl_merged)
+summary(possession_vs_points)
+
+plot(epl_merged$Poss, epl_merged$`Pts_Earned/MP`,
+     pch = 19,
+     col = "steelblue",
+     xlab = "Possession (%)",
+     ylab = "Points per Match",
+     main = "Possession vs. Points per Match")
+abline(possession_vs_points, col = "black", lwd = 2)
+
+cor(epl_merged$Poss, epl_merged$`Pts_Earned/MP`)
+```
+
+
+```{r}
+shots_vs_points <- lm(`Pts_Earned/MP` ~ `Sh/90`, data = epl_merged)
+summary(shots_vs_points)
+
+plot(epl_merged$`Sh/90`, epl_merged$`Pts_Earned/MP`,
+     pch = 19,
+     col = "seagreen",
+     xlab = "Shots per 90 (Sh/90)",
+     ylab = "Points per Match",
+     main = "Shots per 90 vs. Points per Match")
+abline(shots_vs_points, col = "black", lwd = 2)
+
+cor(epl_merged$`Sh/90`, epl_merged$`Pts_Earned/MP`)
+```
+
+
+```{r}
+tackles_vs_points <- lm(`Pts_Earned/MP` ~ `TklW/90`, data = epl_merged)
+summary(tackles_vs_points)
+
+plot(epl_merged$`TklW/90`, epl_merged$`Pts_Earned/MP`,
+     pch = 19,
+     col = "red",
+     xlab = "Tackles Won per 90 (TklW/90)",
+     ylab = "Points per Match",
+     main = "Tackles Won per 90 vs. Points per Match")
+abline(tackles_vs_points, col = "black", lwd = 2)
+
+cor(epl_merged$`TklW/90`, epl_merged$`Pts_Earned/MP`)
+```
+
+
+

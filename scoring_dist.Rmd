@@ -1,0 +1,174 @@
+---
+title: "Scoring Distribution"
+author: "Vikraanth Sinha"
+date: "2026-11-30"
+output: html_document
+---
+
+```{r}
+all_scores <- read.csv("epl_data.csv")
+epl_scores <- all_scores %>% filter(season == 2023)
+write.csv(epl_scores, "epl_2324_scores.csv", row.names = FALSE)
+```
+
+
+```{r}
+# Frequency tables for 2023/24 home and away goals
+home_freq <- table(epl_scores$home_score)
+away_freq <- table(epl_scores$away_score)
+
+home_freq
+away_freq
+
+# Means and standard deviations for context
+cat("Mean (home): ", mean(epl_scores$home_score), "\n")
+cat("SD (home): ", sd(epl_scores$home_score), "\n")
+
+cat("Mean (away):", mean(epl_scores$away_score), "\n")
+cat("SD (away): ", sd(epl_scores$away_score), "\n")
+```
+
+
+```{r}
+goals <- 0:8
+home_obs <- sapply(goals, function(g) sum(epl_scores$home_score == g))
+away_obs <- sapply(goals, function(g) sum(epl_scores$away_score == g))
+
+home_exp <- dpois(goals, mean(epl_scores$home_score)) * nrow(epl_scores)
+away_exp <- dpois(goals, mean(epl_scores$away_score)) * nrow(epl_scores)
+
+par(mfrow = c(1, 2))
+
+# Home goals bar chart + Poisson expected counts
+bp_home <- barplot(home_obs,
+                   names.arg = goals,
+                   col = "steelblue",
+                   ylim = c(0, 140),
+                   xlab = "Goals Scored",
+                   ylab = "Number of Matches",
+                   main = "Home Goals (2023/24)")
+lines(bp_home, home_exp, type = "b", pch = 19, lty = 2, col = "darkblue")
+legend("topright", legend = c("Observed", "Poisson Exp"),
+       fill = c("steelblue", NA), border = c("black", NA),
+       lty = c(NA, 2), pch = c(NA, 19), col = c(NA, "darkblue"), bty = "n")
+
+# Away goals bar chart + Poisson expected counts
+bp_away <- barplot(away_obs,
+                   names.arg = goals,
+                   col = "darkorange",
+                   ylim = c(0, 140),
+                   xlab = "Goals Scored",
+                   ylab = "Number of Matches",
+                   main = "Away Goals (2023/24)")
+lines(bp_away, away_exp, type = "b", pch = 19, lty = 2, col = "firebrick")
+legend("topright", legend = c("Observed", "Poisson Exp"),
+       fill = c("darkorange", NA), border = c("black", NA),
+       lty = c(NA, 2), pch = c(NA, 19), col = c(NA, "firebrick"), bty = "n")
+
+par(mfrow = c(1, 1))
+```
+
+
+```{r}
+n_games <- nrow(epl_scores)
+
+# Home Goals Goodness-of-Fit (0 through 5 goals)
+actual_home <- sapply(0:5, function(g) sum(epl_scores$home_score == g))
+exp_home <- dpois(0:5, mean(epl_scores$home_score)) * n_games
+
+chi_home <- sum((actual_home - exp_home)^2 / exp_home)
+df_home <- length(actual_home) - 1 - 1   # 6 - 2 = 4
+p_home <- 1 - pchisq(chi_home, df_home)
+
+cat("Home Chi-Square:", chi_home, "| df:", df_home, "| p-value:", p_home, "\n")
+
+# Away Goals Goodness-of-Fit (0 through 5 goals)
+actual_away <- sapply(0:5, function(g) sum(epl_scores$away_score == g))
+exp_away <- dpois(0:5, mean(epl_scores$away_score)) * n_games
+
+chi_away <- sum((actual_away - exp_away)^2 / exp_away)
+df_away <- length(actual_away) - 1 - 1   # 6 - 2 = 4
+p_away <- 1 - pchisq(chi_away, df_away)
+
+cat("Away Chi-Square:", chi_away, "| df:", df_away, "| p-value:", p_away, "\n")
+```
+
+
+```{r}
+# Scatterplot with slight jitter so overlapping integer scorelines are visible
+plot(jitter(epl_scores$home_score, factor = 0.35),
+     jitter(epl_scores$away_score, factor = 0.35),
+     main = "2023–24 EPL Home vs. Away Goals",
+     xlab = "Home Score",
+     ylab = "Away Score",
+     pch = 19,
+     col = adjustcolor("steelblue", alpha.f = 0.45),
+     xlim = c(-0.5, 6.5),
+     ylim = c(-0.5, 8.5))
+
+# Correlation and formal test
+cor(epl_scores$home_score, epl_scores$away_score)
+cor.test(epl_scores$home_score, epl_scores$away_score)
+```
+
+
+```{r}
+# Create Margin of Victory column (Home goals - Away goals)
+epl_scores$MoV <- epl_scores$home_score - epl_scores$away_score
+
+# Frequency table and summary statistics
+table(epl_scores$MoV)
+mean(epl_scores$MoV)
+sd(epl_scores$MoV)
+median(epl_scores$MoV)
+IQR(epl_scores$MoV)
+
+# Match outcome breakdown
+cat("Home wins (MoV > 0):", mean(epl_scores$MoV > 0), "\n")
+cat("Draws (MoV == 0):   ", mean(epl_scores$MoV == 0), "\n")
+cat("Away wins (MoV < 0):", mean(epl_scores$MoV < 0), "\n")
+
+# Normality test
+shapiro.test(epl_scores$MoV)
+
+# Visuals: Distribution (with Normal overlay) and Normal Q-Q Plot
+par(mfrow = c(1, 2))
+
+mov_vals <- -8:6
+mov_counts <- sapply(mov_vals, function(v) sum(epl_scores$MoV == v))
+bp <- barplot(mov_counts,
+              names.arg = mov_vals,
+              col = "slateblue",
+              ylim = c(0, 90),
+              xlab = "MoV (Home - Away)",
+              ylab = "Number of Matches",
+              main = "2023/24 EPL Margin of Victory",
+              cex.names = 0.8)
+
+# Overlay scaled Normal curve aligned to barplot x-positions
+x_seq <- seq(min(bp), max(bp), length.out = 200)
+# Map x_seq from barplot index space back to MoV value space
+mov_seq <- approx(seq_along(mov_vals), mov_vals, xout = seq(1, length(mov_vals), length.out = 200))$y
+norm_curve <- dnorm(mov_seq, mean = mean(epl_scores$MoV), sd = sd(epl_scores$MoV)) * nrow(epl_scores)
+lines(x_seq, norm_curve, col = "magenta", lwd = 2)
+
+# Normal Q-Q plot
+qqnorm(epl_scores$MoV,
+       main = "Normal Q-Q Plot of MoV",
+       xlab = "Theoretical Quantiles",
+       ylab = "Sample Quantiles",
+       pch = 19,
+       col = adjustcolor("slateblue", alpha.f = 0.7))
+qqline(epl_scores$MoV, col = "magenta", lwd = 2)
+
+par(mfrow = c(1, 1))
+```
+
+
+```{r}
+mean(epl_scores$MoV)
+sd(epl_scores$MoV)
+```
+
+
+

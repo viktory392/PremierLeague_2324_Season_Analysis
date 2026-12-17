@@ -1,0 +1,69 @@
+---
+title: "Pythagorean Win Percentage"
+author: "Vikraanth Sinha"
+date: "2026-12-01"
+output: html_document
+---
+
+
+```{r}
+epl_standings$Pts_Dropped <- 3 * epl_standings$MP - epl_standings$Pts_Earned
+epl_standings$Actual_Pt_Pct <- epl_standings$Pts_Earned / (3 * epl_standings$MP)
+
+# Fit no-intercept log-ratio regression to estimate optimal exponent k
+log_pt_ratio <- log(epl_standings$Pts_Earned / epl_standings$Pts_Dropped)
+log_goal_ratio <- log(epl_standings$GF / epl_standings$GA)
+
+pyth_model <- lm(log_pt_ratio ~ 0 + log_goal_ratio)
+summary(pyth_model)
+
+# Extract optimal exponent k
+k <- coef(pyth_model)[1]
+cat("Optimal Pythagorean exponent (k):", round(k, 4), "\n")
+
+# Optional: inspect log-ratio regression fit
+plot(log_goal_ratio, log_pt_ratio,
+     pch = 19,
+     xlab = "Log(Goals For / Goals Against)",
+     ylab = "Log(Points Earned / Points Dropped)",
+     main = "Pythagorean Exponent Fit (2023/24 EPL)")
+abline(pyth_model, col = "red", lwd = 2)
+```
+
+
+```{r}
+# Extract exponent from Step 2 model
+k <- coef(pyth_model)[1]
+
+# Calculate Pythagorean point percentage, expected points, and error
+epl_standings$Pyth_Pt_Pct <- (epl_standings$GF^k) / (epl_standings$GF^k + epl_standings$GA^k)
+epl_standings$Exp_Pts <- 114 * epl_standings$Pyth_Pt_Pct
+epl_standings$Pyth_Error <- epl_standings$Actual_Pt_Pct - epl_standings$Pyth_Pt_Pct
+epl_standings$Pts_Diff <- epl_standings$Pts_Earned - epl_standings$Exp_Pts
+
+# Correlation and Mean Absolute Error (MAE)
+corr_pyth <- cor(epl_standings$Actual_Pt_Pct, epl_standings$Pyth_Pt_Pct)
+mae_pyth <- mean(abs(epl_standings$Pyth_Error))
+
+cat("Correlation (Actual vs. Pythagorean Point %):", round(corr_pyth, 4), "\n")
+cat("MAE:", round(mae_pyth, 4), "\n")
+
+# Biggest overachievers and underachievers
+epl_standings[order(-epl_standings$Pyth_Error),
+              c("Squad", "Pts_Earned", "Exp_Pts", "Actual_Pt_Pct", "Pyth_Pt_Pct", "Pyth_Error")][1:3, ]
+epl_standings[order(epl_standings$Pyth_Error),
+              c("Squad", "Pts_Earned", "Exp_Pts", "Actual_Pt_Pct", "Pyth_Pt_Pct", "Pyth_Error")][1:3, ]
+
+# Scatterplot of Actual vs. Pythagorean Point %
+plot(epl_standings$Pyth_Pt_Pct, epl_standings$Actual_Pt_Pct,
+     main = "Actual vs. Pythagorean Point % (2023/24 EPL)",
+     xlab = "Pythagorean Point %",
+     ylab = "Actual Point %",
+     pch = 19, col = adjustcolor("blue", alpha.f = 0.8),
+     xlim = c(0.10, 0.90), ylim = c(0.10, 0.90))
+abline(a = 0, b = 1, col = "darkred", lty = 2, lwd = 2)
+```
+
+
+
+

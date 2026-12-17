@@ -1,0 +1,49 @@
+---
+title: "Poisson Ratings"
+author: "Vikraanth Sinha"
+date: "2026-12-02"
+output: html_document
+---
+
+
+```{r}
+# Sorted list of all 20 unique clubs and Off./Def. column names
+teams <- sort(unique(epl_scores$home_team))
+off_teams <- paste(teams, "Off.")
+def_teams <- paste(teams, "Def.")
+
+# Initialize 760-row matrix (2 * 380 matches): rows 1..380 = home goals, rows 381..760 = away goals
+n_games <- nrow(epl_scores)
+n_teams <- length(teams)
+data_matrix <- as.data.frame(matrix(0, nrow = 2 * n_games, ncol = 2 + 2 * n_teams))
+colnames(data_matrix) <- c("Score", "Location", off_teams, def_teams)
+
+# Populate offensive (+1) and defensive (-1) indicators for home and away scoring rows
+for (i in 1:n_games) {
+  h_idx <- match(epl_scores$home_team[i], teams)
+  a_idx <- match(epl_scores$away_team[i], teams)
+  
+  # Row i: Home team's score (Offense = home team [+1], Defense = away team [-1])
+  data_matrix[i, 2 + h_idx] <- 1
+  data_matrix[i, 2 + n_teams + a_idx] <- -1
+  
+  # Row i + n_games: Away team's score (Offense = away team [+1], Defense = home team [-1])
+  data_matrix[i + n_games, 2 + a_idx] <- 1
+  data_matrix[i + n_games, 2 + n_teams + h_idx] <- -1
+}
+
+# Stack home scores above away scores; Location = 1 on home rows, 0 on away rows
+data_matrix$Score <- c(epl_scores$home_score, epl_scores$away_score)
+data_matrix$Location <- c(epl_scores$location, rep(0, n_games))
+
+# Fit the Poisson regression model
+poisson_model <- glm(Score ~ ., data = data_matrix, family = "poisson")
+summary(poisson_model)
+
+# Extract coefficients and set NA baseline team coefficients (last team alphabetically) to 0
+poisson_coefs <- coef(poisson_model, complete = TRUE)
+poisson_coefs[is.na(poisson_coefs)] <- 0
+```
+
+
+
