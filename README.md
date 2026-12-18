@@ -1,6 +1,6 @@
 # English Premier League (2023–24) Season Analysis
 
-Statistical analysis and simulation of the **2023–24 English Premier League** season (20 clubs, 380 matches, August 11, 2023 – May 19, 2024).
+Statistical analysis and simulation of the **2023–24 English Premier League** season (20 clubs, 380 matches, August 11, 2023 – May 19, 2024). Final project for STAT 1341 – Sports Analytics.
 
 > **Note on Standings & Deductions:** All point totals and performance evaluations reflect **pre-deduction on-pitch results** so team performance is evaluated on match play rather than financial point deductions (such as Everton and Nottingham Forest).
 
